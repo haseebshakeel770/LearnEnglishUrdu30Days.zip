@@ -5,14 +5,17 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Unzip project
-        run: for z in *.zip; do unzip -oq "$z"; done
+        # ZIP کے اندر والی .github فولڈر کو نظر انداز کرتے ہیں تاکہ یہ workflow اووررائٹ نہ ہو
+        run: for z in *.zip; do unzip -oq "$z" -x ".github/*" "__MACOSX/*"; done
       - name: Find project folder
         id: p
         run: |
           f=$(find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) | head -n1)
+          if [ -z "$f" ]; then echo "settings.gradle(.kts) not found"; exit 1; fi
           echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
@@ -21,10 +24,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - name: Build APK
+      - name: Build debug APK (Google TEST ads only)
         working-directory: ${{ steps.p.outputs.dir }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: App-apk
           path: "**/build/outputs/apk/debug/*.apk"
+      - name: Upload build reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: "**/build/reports/**"
