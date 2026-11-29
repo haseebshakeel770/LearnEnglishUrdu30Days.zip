@@ -1,36 +1,52 @@
-name: Build APK
+name: Build Release APK
+
 on:
   push:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Unzip project
-        # ZIP کے اندر والی .github فولڈر کو نظر انداز کرتے ہیں تاکہ یہ workflow اووررائٹ نہ ہو
-        run: for z in *.zip; do unzip -oq "$z" -x ".github/*" "__MACOSX/*"; done
+        run: |
+          for z in *.zip; do
+            [ -f "$z" ] || continue
+            unzip -oq "$z" -x ".github/*" "__MACOSX/*"
+          done
+
       - name: Find project folder
         id: p
         run: |
           f=$(find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) | head -n1)
-          if [ -z "$f" ]; then echo "settings.gradle(.kts) not found"; exit 1; fi
+          if [ -z "$f" ]; then
+            echo "settings.gradle(.kts) not found"
+            exit 1
+          fi
           echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - name: Build debug APK (Google TEST ads only)
+
+      - name: Build Release APK
         working-directory: ${{ steps.p.outputs.dir }}
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleRelease --no-daemon --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
-          name: App-apk
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: App-Release-APK
+          path: "**/build/outputs/apk/release/*.apk"
+
       - name: Upload build reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
